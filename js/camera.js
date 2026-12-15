@@ -1,11 +1,11 @@
 // Camera access and JPEG capture. Browser only.
 
-export async function startCamera() {
+export async function startCamera(deviceId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no_camera');
+  const video = { width: { ideal: 640 }, height: { ideal: 480 } };
+  if (deviceId) video.deviceId = { exact: deviceId }; else video.facingMode = 'user';
   try {
-    return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false,
-    });
+    return await navigator.mediaDevices.getUserMedia({ video, audio: false });
   } catch (e) {
     if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) throw new Error('no_camera');
     throw new Error('camera_denied');
@@ -33,4 +33,43 @@ export function waitForFrame(videoEl, timeoutMs = 3000) {
     const timer = setTimeout(() => done(false), timeoutMs);
     videoEl.addEventListener('loadeddata', onData);
   });
+}
+
+// Cameras the browser can see: [{ id, label }]. Labels only show once permission was granted.
+export async function listCameras() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  const all = await navigator.mediaDevices.enumerateDevices();
+  return all.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || 'كاميرا ' + (i + 1) }));
+}
+
+// True when two frames (RGBA arrays) differ the way a live sensor's do. A blocked or frozen camera sends an identical placeholder every frame.
+export function framesDiffer(a, b, minMeanDiff = 0.3) {
+  if (!a || !b || a.length !== b.length || a.length === 0) return false;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length >= minMeanDiff;
+}
+
+function smallFrame(videoEl) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 48;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(videoEl, 0, 0, 64, 48);
+  return ctx.getImageData(0, 0, 64, 48).data;
+}
+
+// Is the camera really delivering moving video? Compares a few frames over about a second.
+export async function cameraIsLive(videoEl, stream) {
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track || track.readyState !== 'live') return false;
+  if (!(await waitForFrame(videoEl, 3000))) return false;
+  let prev = smallFrame(videoEl);
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 300));
+    const next = smallFrame(videoEl);
+    if (framesDiffer(prev, next)) return true;
+    prev = next;
+  }
+  return false;
 }
