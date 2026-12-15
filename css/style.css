@@ -95,3 +95,6 @@ details summary { cursor: pointer; color: var(--red); font-weight: 600; }
   .bar { margin: -16px -16px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { #timer.low { animation: none; } }
+.popup-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(60,10,20,.55); }
+.popup-box { width: 100%; max-width: 420px; max-height: 80vh; overflow: auto; text-align: center; background: #fff; border: 3px solid var(--gold); border-radius: 18px; padding: 22px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.popup-box p { margin: 0 0 16px; color: var(--err); font-weight: 700; line-height: 1.9; }
