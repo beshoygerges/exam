@@ -36,7 +36,13 @@ export function waitForFrame(videoEl, timeoutMs = 3000) {
 }
 
 // Cameras the browser can see: [{ id, label }]. Labels only show once permission was granted.
+export function isPhone(ua) {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua || '');
+}
+
+// On phones no list is offered: the front camera is always used.
 export async function listCameras() {
+  if (isPhone(typeof navigator !== 'undefined' ? navigator.userAgent : '')) return [];
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
   const all = await navigator.mediaDevices.enumerateDevices();
   return all.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || 'كاميرا ' + (i + 1) }));
