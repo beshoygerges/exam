@@ -26,7 +26,9 @@
     <section id="screen-consent" class="screen hidden">
       <h1>قبل ما تبدأ</h1>
       <p>الامتحان بيسجّل الكاميرا: بتتاخد صورة كل فترة وبتتحسب بصمة للوش (أرقام فقط) عشان التأكد إن كل شخص بيمتحن مرة واحدة. لو خرجت من الصفحة أو حدّثتها أو قفلتها، أو قفلت الكاميرا، أو خرجت من الشاشة الكاملة، الامتحان بيتقفل ويتسلّم اللي أجبت عليه.</p>
+      <select id="camera-select" class="hidden" aria-label="اختار الكاميرا"></select>
       <video id="preview" autoplay muted playsinline></video>
+      <button id="camera-retry" class="secondary hidden" type="button">جرّب الكاميرا تاني</button>
       <p id="consent-status" class="status"></p>
       <label class="check"><input type="checkbox" id="consent-check"> موافق على تسجيل الكاميرا وبصمة الوش</label>
       <button id="start-btn" disabled>ابدأ الامتحان</button>
