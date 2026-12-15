@@ -24,7 +24,8 @@ const ERRORS = {
   bad_token: 'تعذر التحقق من حساب جوجل، حاول تسجّل الدخول تاني.',
   no_questions: 'الامتحان لسه مفيهوش أسئلة.',
   network: 'تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.',
-  camera_denied: 'لازم تسمح بالكاميرا عشان تدخل الامتحان.',
+  camera_denied: 'الكاميرا مش مسموحة. لازم تسمح بيها عشان تدخل الامتحان. لو ظهرلك سؤال "السماح بالكاميرا" دوس سماح. ولو رفضته قبل كده: على الموبايل افتح إعدادات الجهاز > التطبيقات > المتصفح (Chrome أو Safari) > الأذونات > الكاميرا واختار سماح، وكمان دوس على القفل اللي جنب لينك الصفحة > الأذونات > الكاميرا > سماح. بعدين ارجع للصفحة (هتتجرب لوحدها) أو دوس "جرّب الكاميرا تاني".',
+  camera_busy: 'الكاميرا مشغولة بتطبيق تاني. اقفل أي تطبيق أو تاب بيستخدمها (مكالمة فيديو، تصوير، تاب امتحان تاني) وبعدين دوس "جرّب الكاميرا تاني".',
   no_camera: 'مفيش كاميرا متاحة على الجهاز ده. الكاميرا إجبارية للامتحان.',
 };
 
@@ -106,7 +107,13 @@ async function consent() {
   const NO_PICTURE = 'الكاميرا مفتوحة بس مش بتدّي صورة. اقفل أي برنامج تاني بيستخدمها (Zoom أو أي تاب تاني)، وتأكد إن غطاء الكاميرا مفتوح، وإن Windows مسموح للمتصفح يستخدم الكاميرا (Settings > Privacy > Camera). ولو عندك أكتر من كاميرا اختار غيرها من القايمة، وبعدين دوس "جرّب الكاميرا تاني".';
   const ready = () => { status.textContent = modelsReady ? 'الكاميرا شغالة وباينة. اقرأ وأكّد الموافقة وابدأ.' : 'الكاميرا شغالة. جاري تحميل المكتبات...'; };
 
+  let opening = false;
   async function openCamera(deviceId) {
+    if (opening) return;
+    opening = true;
+    try { await openCameraNow(deviceId); } finally { opening = false; }
+  }
+  async function openCameraNow(deviceId) {
     live = false;
     refresh();
     retry.classList.add('hidden');
@@ -141,6 +148,16 @@ async function consent() {
     ready();
     refresh();
   }
+
+  // Coming back from the phone's settings (or granting the permission) retries by itself.
+  const autoRetry = () => { if (!cameraStream && !document.hidden) openCamera(picker.classList.contains('hidden') ? undefined : picker.value); };
+  document.addEventListener('visibilitychange', autoRetry);
+  window.addEventListener('focus', autoRetry);
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'camera' }).then((p) => { p.onchange = autoRetry; }).catch(() => {});
+    }
+  } catch (e) { /* not supported */ }
 
   check.addEventListener('change', refresh);
   picker.addEventListener('change', () => openCamera(picker.value));
