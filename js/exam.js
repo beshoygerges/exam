@@ -17,7 +17,7 @@ const MESSAGES = {
   left_fullscreen: 'تم إنهاء الامتحان لأنك خرجت من الشاشة الكاملة. تم تسليم اللي أجبت عليه.',
   camera_lost: 'تم إنهاء الامتحان لأن الكاميرا اتقطعت. تم تسليم اللي أجبت عليه.',
   admin_closed: 'تم إغلاق الامتحان من المسؤول. تم تسليم اللي أجبت عليه.',
-  already: 'تم تسليم امتحانك من قبل.',
+  already: 'مسموح لك تحل الامتحان مياااااااو واحدة بس',
 };
 const ERRORS = {
   not_allowed: 'الحساب ده مش مسموح له بالدخول للامتحان.',
@@ -192,7 +192,7 @@ let S = null; // run state
 
 async function runExam() {
   const r = await deps.api.call('start', { idToken, examId });
-  if (r.status === 'submitted') return finished(MESSAGES.already + scoreText(r.score));
+  if (r.status === 'submitted') return finished(MESSAGES.already + scoreText(r.score), 'cat.webp');
   S = {
     token: r.sessionToken, endsAt: r.endsAt, offset: r.serverNow - Date.now(), answers: { ...r.answers },
     dirty: false, done: false, timers: [], proctor: null, snapper: null,
@@ -308,7 +308,7 @@ async function finish(reason) {
       const r = await deps.api.call('submit', { sessionToken: S.token, reason, answers: S.answers });
       cameraStream.getTracks().forEach((t) => t.stop());
       const key = MESSAGES[r.reason] ? r.reason : MESSAGES[reason] ? reason : 'self';
-      finished(MESSAGES[key] + scoreText(r.score), key === 'self' || key === 'time_up');
+      finished(MESSAGES[key] + scoreText(r.score), key === 'self' || key === 'time_up' ? 'sticker.webp' : key === 'already' ? 'cat.webp' : '');
     } catch (e) {
       $('done-message').textContent = 'تعذر إرسال إجاباتك. اتأكد من الإنترنت واضغط إعادة المحاولة. لا تغلق الصفحة.';
       $('retry-btn').classList.remove('hidden');
@@ -320,6 +320,7 @@ async function finish(reason) {
 
 function finished(text, sticker) {
   $('done-message').textContent = text;
+  if (sticker) $('done-sticker').src = sticker;
   $('done-sticker').classList.toggle('hidden', !sticker);
   show('screen-done');
 }
