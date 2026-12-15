@@ -80,3 +80,11 @@ export async function cameraIsLive(videoEl, stream) {
   }
   return false;
 }
+
+// Last gate before the exam clock starts: the camera must still be live, moving, and see a face.
+export async function checkBeforeStart({ stream, video, isLive, describe }) {
+  if (!stream || !stream.getVideoTracks().some((t) => t.readyState === 'live')) throw new Error('camera_lost');
+  if (!(await isLive(video, stream))) throw new Error('camera_no_picture');
+  const { faceCount } = await describe(video);
+  if (!faceCount) throw new Error('no_face_start');
+}
