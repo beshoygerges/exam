@@ -11,8 +11,8 @@ const examId = params.get('exam') || '';
 const $ = (id) => document.getElementById(id);
 
 const MESSAGES = {
-  self: 'تم تسليم امتحانك.',
-  time_up: 'انتهى الوقت وتم تسليم إجاباتك.',
+  self: 'اشطا عليك الامتحان وصل',
+  time_up: 'انتهى الوقت. اشطا عليك الامتحان وصل',
   left_tab: 'تم إنهاء الامتحان لأنك خرجت من الصفحة. تم تسليم اللي أجبت عليه.',
   left_fullscreen: 'تم إنهاء الامتحان لأنك خرجت من الشاشة الكاملة. تم تسليم اللي أجبت عليه.',
   camera_lost: 'تم إنهاء الامتحان لأن الكاميرا اتقطعت. تم تسليم اللي أجبت عليه.',
@@ -307,7 +307,8 @@ async function finish(reason) {
     try {
       const r = await deps.api.call('submit', { sessionToken: S.token, reason, answers: S.answers });
       cameraStream.getTracks().forEach((t) => t.stop());
-      finished((MESSAGES[r.reason] || MESSAGES[reason] || MESSAGES.self) + scoreText(r.score));
+      const key = MESSAGES[r.reason] ? r.reason : MESSAGES[reason] ? reason : 'self';
+      finished(MESSAGES[key] + scoreText(r.score), key === 'self' || key === 'time_up');
     } catch (e) {
       $('done-message').textContent = 'تعذر إرسال إجاباتك. اتأكد من الإنترنت واضغط إعادة المحاولة. لا تغلق الصفحة.';
       $('retry-btn').classList.remove('hidden');
@@ -317,8 +318,9 @@ async function finish(reason) {
   attempt();
 }
 
-function finished(text) {
+function finished(text, sticker) {
   $('done-message').textContent = text;
+  $('done-sticker').classList.toggle('hidden', !sticker);
   show('screen-done');
 }
 
