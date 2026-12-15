@@ -1,7 +1,7 @@
 import { API_URL, GOOGLE_CLIENT_ID } from './config.js';
 import { createApi } from './api.js';
 import { signIn as realSignIn } from './auth.js';
-import { startCamera as realStartCamera, grabJpeg, waitForFrame, listCameras as realListCameras, cameraIsLive as realIsLive } from './camera.js';
+import { startCamera as realStartCamera, grabJpeg, waitForFrame, listCameras as realListCameras, cameraIsLive as realIsLive, checkBeforeStart } from './camera.js';
 import { loadFaceModels as realLoadModels, describeFace as realDescribe } from './faces.js';
 import { createProctor } from './proctor.js';
 import { createSnapshotter } from './snapshots.js';
@@ -26,6 +26,9 @@ const ERRORS = {
   network: 'تعذر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.',
   camera_denied: 'الكاميرا مش مسموحة. لازم تسمح بيها عشان تدخل الامتحان. لو ظهرلك سؤال "السماح بالكاميرا" دوس سماح. ولو رفضته قبل كده: على الموبايل افتح إعدادات الجهاز > التطبيقات > المتصفح (Chrome أو Safari) > الأذونات > الكاميرا واختار سماح، وكمان دوس على القفل اللي جنب لينك الصفحة > الأذونات > الكاميرا > سماح. بعدين ارجع للصفحة (هتتجرب لوحدها) أو دوس "جرّب الكاميرا تاني".',
   camera_busy: 'الكاميرا مشغولة بتطبيق تاني. اقفل أي تطبيق أو تاب بيستخدمها (مكالمة فيديو، تصوير، تاب امتحان تاني) وبعدين دوس "جرّب الكاميرا تاني".',
+  camera_lost: 'الكاميرا اتقفلت أو اتفصلت. دوس "جرّب الكاميرا تاني" وتأكد إنها مسموحة.',
+  camera_no_picture: 'الكاميرا مش بتدّي صورة. اقفل أي تطبيق بيستخدمها وتأكد إن غطاءها مفتوح، وبعدين دوس "جرّب الكاميرا تاني".',
+  no_face_start: 'مش شايفين وشك في الكاميرا. اقعد قدامها والإضاءة كويسة والوش ظاهر كله، وبعدين دوس "ابدأ الامتحان" تاني.',
   no_camera: 'مفيش كاميرا متاحة على الجهاز ده. الكاميرا إجبارية للامتحان.',
 };
 
@@ -173,8 +176,11 @@ async function consent() {
 function onStart() {
   $('start-btn').disabled = true;
   if (isDesktop) document.documentElement.requestFullscreen().catch(() => {});
-  runExam().catch((e) => {
+  $('consent-status').textContent = 'بنتأكد من الكاميرا ووشك...';
+  checkBeforeStart({ stream: cameraStream, video: $('preview'), isLive: deps.isLive, describe: deps.describe }).then(() => runExam()).catch((e) => {
     $('consent-error').textContent = ERRORS[e.message] || 'حصل خطأ: ' + e.message;
+    $('consent-status').textContent = '';
+    if (/^camera_/.test(e.message)) $('camera-retry').classList.remove('hidden');
     if (document.fullscreenElement) document.exitFullscreen();
     $('start-btn').disabled = false;
     $('start-btn').addEventListener('click', onStart, { once: true });
