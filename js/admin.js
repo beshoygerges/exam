@@ -215,7 +215,7 @@ async function renderResults(p) {
     table.textContent = '';
     const sorted = rows.slice();
     if (sortKey) sorted.sort((a, b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * dir);
-    table.append(h('tr', {}, cols.map(([k, t]) => h('th', { onclick: () => { dir = sortKey === k ? -dir : 1; sortKey = k; draw(); } }, t)), h('th', {}, 'تصحيح')));
+    table.append(h('tr', {}, cols.map(([k, t]) => h('th', { onclick: () => { dir = sortKey === k ? -dir : 1; sortKey = k; draw(); } }, t)), h('th', {}, 'تصحيح'), h('th', {}, 'حذف')));
     sorted.forEach((r) => {
       const grade = h('input', { type: 'number', min: '0', step: '0.5', value: r.essayScore });
       const det = r.essayAnswers.length ? h('details', {}, h('summary', {}, 'الإجابات المكتوبة'),
@@ -223,7 +223,11 @@ async function renderResults(p) {
         grade, h('button', { onclick: async () => {
           try { await A('adminGradeEssay', { attemptId: r.attemptId, score: Number(grade.value) }); render(); } catch (e) { fail(e); }
         } }, 'حفظ الدرجة')) : '—';
-      table.append(h('tr', {}, cols.map(([k]) => h('td', {}, Array.isArray(r[k]) ? r[k].join(', ') : r[k] === null ? '' : String(r[k]))), h('td', {}, det)));
+      table.append(h('tr', {}, cols.map(([k]) => h('td', {}, Array.isArray(r[k]) ? r[k].join(', ') : r[k] === null ? '' : String(r[k]))), h('td', {}, det),
+        h('td', {}, h('button', { class: 'secondary', onclick: async () => {
+          if (!confirm('حذف محاولة ' + (r.name || r.email) + ' بإجاباتها وصورها نهائياً؟ هيقدر يدخل الامتحان من جديد.')) return;
+          try { await A('adminDeleteAttempt', { attemptId: r.attemptId }); render(); } catch (e) { fail(e); }
+        } }, 'حذف'))));
     });
   };
   draw();
