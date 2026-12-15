@@ -223,7 +223,9 @@ async function renderResults(p) {
         grade, h('button', { onclick: async () => {
           try { await A('adminGradeEssay', { attemptId: r.attemptId, score: Number(grade.value) }); render(); } catch (e) { fail(e); }
         } }, 'حفظ الدرجة')) : '—';
-      table.append(h('tr', {}, cols.map(([k]) => h('td', {}, Array.isArray(r[k]) ? r[k].join(', ') : r[k] === null ? '' : String(r[k]))), h('td', {}, r.photosUrl ? h('a', { href: r.photosUrl, target: '_blank', rel: 'noopener' }, 'فتح الصور') : '—'), h('td', {}, det),
+      const outOf = { mcqScore: r.mcqMax, essayScore: r.essayMax, total: r.totalMax };
+      const cell = (k) => (k in outOf && outOf[k] !== undefined ? r[k] + ' من ' + outOf[k] : Array.isArray(r[k]) ? r[k].join(', ') : r[k] === null ? '' : String(r[k]));
+      table.append(h('tr', {}, cols.map(([k]) => h('td', {}, cell(k))), h('td', {}, r.photosUrl ? h('a', { href: r.photosUrl, target: '_blank', rel: 'noopener' }, 'فتح الصور') : '—'), h('td', {}, det),
         h('td', {}, h('button', { class: 'secondary', onclick: async () => {
           if (!confirm('حذف محاولة ' + (r.name || r.email) + ' بإجاباتها وصورها نهائياً؟ هيقدر يدخل الامتحان من جديد.')) return;
           try { await A('adminDeleteAttempt', { attemptId: r.attemptId }); render(); } catch (e) { fail(e); }
