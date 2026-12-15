@@ -8,6 +8,7 @@ export async function startCamera(deviceId) {
     return await navigator.mediaDevices.getUserMedia({ video, audio: false });
   } catch (e) {
     if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) throw new Error('no_camera');
+    if (e && (e.name === 'NotReadableError' || e.name === 'AbortError')) throw new Error('camera_busy');
     throw new Error('camera_denied');
   }
 }
