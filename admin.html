@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة إدارة الامتحان</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main>
+    <section id="login" class="screen">
+      <h1>لوحة إدارة الامتحان</h1>
+      <p>سجّل الدخول بحساب المسؤول.</p>
+      <div id="google-button"></div>
+      <p id="login-error" class="error"></p>
+    </section>
+    <section id="app" class="screen hidden">
+      <div class="row">
+        <select id="exam-select"></select>
+        <button id="new-exam" class="secondary">امتحان جديد</button>
+      </div>
+      <nav class="tabs">
+        <button data-tab="settings" class="secondary">الإعدادات</button>
+        <button data-tab="questions" class="secondary">الأسئلة</button>
+        <button data-tab="results" class="secondary">النتايج</button>
+        <button data-tab="faces" class="secondary">مراجعة الوشوش</button>
+      </nav>
+      <p id="app-error" class="error"></p>
+      <div id="panel"></div>
+    </section>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
