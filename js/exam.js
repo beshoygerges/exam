@@ -1,7 +1,7 @@
 import { API_URL, GOOGLE_CLIENT_ID } from './config.js';
 import { createApi } from './api.js';
 import { signIn as realSignIn } from './auth.js';
-import { startCamera as realStartCamera, grabJpeg, waitForFrame } from './camera.js';
+import { startCamera as realStartCamera, grabJpeg, waitForFrame, listCameras as realListCameras, cameraIsLive as realIsLive } from './camera.js';
 import { loadFaceModels as realLoadModels, describeFace as realDescribe } from './faces.js';
 import { createProctor } from './proctor.js';
 import { createSnapshotter } from './snapshots.js';
@@ -45,7 +45,7 @@ const fmtDate = (iso) => new Date(iso).toLocaleString('ar-EG', { timeZone: 'Afri
 const isDesktop = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !!document.documentElement.requestFullscreen;
 
 // Real or stubbed dependencies (?stub=1 uses a fake server, fake camera and fake faces for local testing).
-const deps = { api: null, signIn: realSignIn, startCamera: realStartCamera, loadModels: realLoadModels, describe: realDescribe };
+const deps = { api: null, signIn: realSignIn, startCamera: realStartCamera, loadModels: realLoadModels, describe: realDescribe, listCameras: realListCameras, isLive: realIsLive };
 
 async function setup() {
   // Dev modes only work on localhost: ?stub=1 = fake server; ?dev=1&api=URL&as=NAME = real API, fake sign-in/camera/faces.
@@ -58,6 +58,7 @@ async function setup() {
       api: stubMode ? stub.createStubApi() : createApi({ url: params.get('api') || API_URL }),
       signIn: (c, el) => stub.stubSignIn(c, el, params.get('as') || 'stub'),
       startCamera: stub.stubCamera, loadModels: stub.stubLoadModels, describe: stub.stubDescribe,
+      listCameras: async () => [], isLive: async () => true,
     });
   } else {
     deps.api = createApi({ url: API_URL });
@@ -94,30 +95,62 @@ async function init() {
 async function consent() {
   show('screen-consent');
   const status = $('consent-status');
+  const error = $('consent-error');
   const btn = $('start-btn');
   const check = $('consent-check');
+  const picker = $('camera-select');
+  const retry = $('camera-retry');
   let modelsReady = false;
-  const refresh = () => { btn.disabled = !(cameraStream && modelsReady && check.checked); };
+  let live = false;
+  const refresh = () => { btn.disabled = !(cameraStream && modelsReady && live && check.checked); };
+  const NO_PICTURE = 'الكاميرا مفتوحة بس مش بتدّي صورة. اقفل أي برنامج تاني بيستخدمها (Zoom أو أي تاب تاني)، وتأكد إن غطاء الكاميرا مفتوح، وإن Windows مسموح للمتصفح يستخدم الكاميرا (Settings > Privacy > Camera). ولو عندك أكتر من كاميرا اختار غيرها من القايمة، وبعدين دوس "جرّب الكاميرا تاني".';
+  const ready = () => { status.textContent = modelsReady ? 'الكاميرا شغالة وباينة. اقرأ وأكّد الموافقة وابدأ.' : 'الكاميرا شغالة. جاري تحميل المكتبات...'; };
+
+  async function openCamera(deviceId) {
+    live = false;
+    refresh();
+    retry.classList.add('hidden');
+    error.textContent = '';
+    if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
+    cameraStream = null;
+    status.textContent = 'جاري تشغيل الكاميرا...';
+    try {
+      cameraStream = await deps.startCamera(deviceId);
+      $('preview').srcObject = cameraStream;
+    } catch (e) {
+      error.textContent = ERRORS[e.message] || ERRORS.camera_denied;
+      status.textContent = '';
+      retry.classList.remove('hidden');
+      return;
+    }
+    try {
+      const cams = await deps.listCameras();
+      const current = cameraStream.getVideoTracks()[0].getSettings().deviceId;
+      picker.textContent = '';
+      cams.forEach((c) => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.label; if (c.id === current) o.selected = true; picker.append(o); });
+      picker.classList.toggle('hidden', cams.length < 2);
+    } catch (e) { picker.classList.add('hidden'); }
+    status.textContent = 'بنتأكد إن الكاميرا بتدّي صورة...';
+    live = await deps.isLive($('preview'), cameraStream);
+    if (!live) {
+      error.textContent = NO_PICTURE;
+      status.textContent = '';
+      retry.classList.remove('hidden');
+      return;
+    }
+    ready();
+    refresh();
+  }
+
   check.addEventListener('change', refresh);
-  status.textContent = 'جاري تشغيل الكاميرا وتحميل المكتبات...';
-  try {
-    cameraStream = await deps.startCamera();
-    $('preview').srcObject = cameraStream;
-  } catch (e) {
-    $('consent-error').textContent = ERRORS[e.message] || ERRORS.camera_denied;
-    status.textContent = '';
-    return;
-  }
-  try {
-    await deps.loadModels();
-    modelsReady = true;
-    status.textContent = 'الكاميرا شغالة. اقرأ وأكّد الموافقة وابدأ.';
-  } catch (e) {
-    $('consent-error').textContent = 'تعذر تحميل مكتبة كشف الوش. اتأكد من الإنترنت وحدّث الصفحة.';
-    return;
-  }
-  refresh();
+  picker.addEventListener('change', () => openCamera(picker.value));
+  retry.addEventListener('click', () => openCamera(picker.classList.contains('hidden') ? undefined : picker.value));
   btn.addEventListener('click', onStart, { once: true });
+
+  deps.loadModels().then(() => { modelsReady = true; if (live) ready(); refresh(); }).catch(() => {
+    $('consent-error').textContent = 'تعذر تحميل مكتبة كشف الوش. اتأكد من الإنترنت وحدّث الصفحة.';
+  });
+  await openCamera();
 }
 
 function onStart() {
