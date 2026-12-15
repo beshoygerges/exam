@@ -322,4 +322,30 @@ function finished(text) {
   show('screen-done');
 }
 
+// Error messages also pop up in the middle of the screen: on a phone the inline line can sit out of sight.
+function showPopup(text) {
+  const old = document.getElementById('popup');
+  if (old) old.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'popup';
+  overlay.className = 'popup-overlay';
+  overlay.setAttribute('role', 'alertdialog');
+  const box = document.createElement('div');
+  box.className = 'popup-box';
+  const p = document.createElement('p');
+  p.textContent = text;
+  const ok = document.createElement('button');
+  ok.textContent = 'تمام';
+  ok.onclick = () => overlay.remove();
+  box.append(p, ok);
+  overlay.append(box);
+  document.body.append(overlay);
+}
+
+['consent-error', 'signin-error', 'submit-error'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  new MutationObserver(() => { if (el.textContent.trim()) showPopup(el.textContent.trim()); }).observe(el, { childList: true, characterData: true, subtree: true });
+});
+
 init();
